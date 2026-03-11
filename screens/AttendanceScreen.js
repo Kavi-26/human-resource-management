@@ -20,7 +20,7 @@ import { WebView } from 'react-native-webview';
 const { width, height } = Dimensions.get('window');
 
 // Replace with your actual FastAPI server URL
-const FASTAPI_BASE_URL = 'http://10.36.70.117:8000'; // Change to your server IP/domain
+const FASTAPI_BASE_URL = 'http://10.254.54.117:8000'; // Change to your server IP/domain
 const ALLOWED_RADIUS_METERS = 100; // 100 meters allowed radius
 
 export default function AttendanceScreen({ route }) {

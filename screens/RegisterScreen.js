@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth, db } from '../firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 
 export default function RegisterScreen({ navigation }) {
   const [name, setName] = useState('');
@@ -45,7 +45,7 @@ export default function RegisterScreen({ navigation }) {
       const user = userCredential.user;
 
       // Add user data to Firestore
-      await addDoc(collection(db, 'users'), {
+      await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
         name: name,
         email: email,

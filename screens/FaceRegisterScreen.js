@@ -20,7 +20,7 @@ import { collection, addDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 
 const { width } = Dimensions.get('window');
-const BACKEND_URL = 'http://10.36.70.117:8000';
+const BACKEND_URL = 'http://10.254.54.117:8000';
 
 function ResponseCard({ title, data, error }) {
   if (!data && !error) return null;

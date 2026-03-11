@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 
 const AuthContext = createContext({});
@@ -28,10 +28,7 @@ export const AuthProvider = ({ children }) => {
         } else {
           // Check user role in Firestore
           try {
-            const usersQuery = query(
-              collection(db, 'users'),
-              where('uid', '==', firebaseUser.uid)
-            );
+            const usersQuery = query(collection(db, 'users'), where('uid', '==', firebaseUser.uid));
             const querySnapshot = await getDocs(usersQuery);
             
             if (!querySnapshot.empty) {
