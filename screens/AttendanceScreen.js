@@ -444,18 +444,46 @@ export default function AttendanceScreen({ route }) {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
       
+      {/* Camera View (Background) */}
+      <View style={styles.cameraContainer}>
+        <CameraView
+          ref={cameraRef}
+          style={styles.camera}
+          facing={facing}
+        >
+          {/* Loading Overlay */}
+          {uploading && (
+            <View style={styles.loadingOverlay}>
+              <ActivityIndicator size="large" color="#2196F3" />
+              <Text style={styles.loadingText}>Recognizing face...</Text>
+              <Text style={styles.loadingSubText}>Please wait</Text>
+            </View>
+          )}
+
+          {/* Face Frame Guide */}
+          <View style={styles.faceFrameGuide}>
+            <View style={styles.faceFrame}>
+              <View style={styles.frameCorner} />
+              <View style={[styles.frameCorner, styles.frameCornerTopRight]} />
+              <View style={[styles.frameCorner, styles.frameCornerBottomLeft]} />
+              <View style={[styles.frameCorner, styles.frameCornerBottomRight]} />
+            </View>
+          </View>
+        </CameraView>
+      </View>
+
       <View style={styles.header}>
         <Text style={styles.logo}>
           <Text style={styles.logoGreen}>RR THULA</Text>
           <Text style={styles.logoBlue}>SI</Text>
         </Text>
-        <Text style={styles.tagline}>Attendance Camera</Text>
+        <Text style={styles.tagline}>Attendance Scanner</Text>
         <Text style={styles.subtitle}>
           {employeeInfo?.name || 'Employee'} - {employeeInfo?.jobRole || 'Position'}
         </Text>
       </View>
 
-      {/* Location Status */}
+      {/* Floating Location Status */}
       <View style={[styles.locationStatus, distance <= ALLOWED_RADIUS_METERS ? styles.locationAllowed : styles.locationDenied]}>
         <Text style={styles.locationStatusText}>
           {distance <= ALLOWED_RADIUS_METERS ? '✅ Within work site range' : '❌ Too far from work site'}
@@ -465,54 +493,24 @@ export default function AttendanceScreen({ route }) {
         </Text>
       </View>
 
-      <View style={styles.contentContainer}>
-        {/* Map View */}
-        <View style={styles.mapContainer}>
-          <WebView
-            style={styles.mapWebView}
-            source={{ html: createMapHTML() }}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-          />
-        </View>
+      {/* Picture-in-Picture Map */}
+      <View style={styles.mapContainer}>
+        <WebView
+          style={styles.mapWebView}
+          source={{ html: createMapHTML() }}
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
+        />
+      </View>
 
-        {/* Camera View */}
-        <View style={styles.cameraContainer}>
-          <CameraView
-            ref={cameraRef}
-            style={styles.camera}
-            facing={facing}
-          >
-            {/* Camera Controls Overlay */}
-            <View style={styles.cameraOverlay}>
-              <TouchableOpacity
-                style={styles.flipButton}
-                onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
-              >
-                <Text style={styles.flipButtonText}>🔄</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Loading Overlay */}
-            {uploading && (
-              <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#2196F3" />
-                <Text style={styles.loadingText}>Recognizing face...</Text>
-                <Text style={styles.loadingSubText}>Please wait</Text>
-              </View>
-            )}
-
-            {/* Face Frame Guide */}
-            <View style={styles.faceFrameGuide}>
-              <View style={styles.faceFrame}>
-                <View style={styles.frameCorner} />
-                <View style={[styles.frameCorner, styles.frameCornerTopRight]} />
-                <View style={[styles.frameCorner, styles.frameCornerBottomLeft]} />
-                <View style={[styles.frameCorner, styles.frameCornerBottomRight]} />
-              </View>
-            </View>
-          </CameraView>
-        </View>
+      {/* Camera Controls Overlay */}
+      <View style={styles.cameraOverlay}>
+        <TouchableOpacity
+          style={styles.flipButton}
+          onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
+        >
+          <Text style={styles.flipButtonText}>🔄</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.footer}>
@@ -555,34 +553,46 @@ export default function AttendanceScreen({ route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#0F172A', // Dark mode background
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#0F172A',
+  },
+  loadingText: {
+    color: '#F8FAFC',
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 16,
+    letterSpacing: 0.5,
+  },
+  loadingSubText: {
+    color: '#94A3B8',
+    fontSize: 14,
+    marginTop: 8,
+    textAlign: 'center',
   },
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingTop: 60,
-    paddingBottom: 24,
+    paddingBottom: 20,
     paddingHorizontal: 24,
-    backgroundColor: '#2196F3',
     alignItems: 'center',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    shadowColor: '#2196F3',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 5,
-    marginBottom: 20,
+    zIndex: 10,
   },
   logo: {
     fontSize: 28,
     fontWeight: '800',
     marginBottom: 4,
     letterSpacing: -0.5,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
   logoGreen: {
     color: '#4CAF50',
@@ -595,90 +605,96 @@ const styles = StyleSheet.create({
     color: '#E0F2FE',
     marginBottom: 6,
     fontWeight: '600',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   subtitle: {
     fontSize: 14,
     color: '#FFFFFF',
     fontWeight: '500',
     opacity: 0.9,
-  },
-  locationStatus: {
-    marginHorizontal: 24,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 16,
-    alignItems: 'center',
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  locationAllowed: {
-    backgroundColor: '#DCFCE7',
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-  },
-  locationDenied: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
-  },
-  locationStatusText: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 4,
-    color: '#0F172A',
-  },
-  distanceText: {
-    fontSize: 13,
-    color: '#475569',
-    fontWeight: '500',
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   contentContainer: {
-    flex: 1,
-    flexDirection: 'column',
-    paddingHorizontal: 24,
-    gap: 16,
-    marginBottom: 16,
+    flex: 1, // Full screen container
   },
+  cameraContainer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#000',
+    zIndex: 1,
+  },
+  camera: {
+    flex: 1,
+  },
+  // Floating Map PIP (Picture in Picture)
   mapContainer: {
-    height: 200, // Fixed height for map
+    position: 'absolute',
+    bottom: 120, // Sit just above the footer
+    right: 24,
+    width: 120,
+    height: 120,
     borderRadius: 20,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.3,
     shadowRadius: 12,
-    elevation: 4,
+    elevation: 8,
     borderWidth: 2,
     borderColor: '#FFFFFF',
+    zIndex: 5,
   },
   mapWebView: {
     flex: 1,
   },
-  cameraContainer: {
-    flex: 1,
-    borderRadius: 20,
-    overflow: 'hidden',
+  // Floating Location Status
+  locationStatus: {
+    position: 'absolute',
+    top: 150,
+    alignSelf: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.2,
     shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#0F172A',
+    elevation: 6,
+    zIndex: 10,
+    flexDirection: 'column',
   },
-  camera: {
-    flex: 1,
+  locationAllowed: {
+    backgroundColor: 'rgba(220, 252, 231, 0.95)',
+    borderWidth: 1,
+    borderColor: '#86efac',
+  },
+  locationDenied: {
+    backgroundColor: 'rgba(254, 226, 226, 0.95)',
+    borderWidth: 1,
+    borderColor: '#fca5a5',
+  },
+  locationStatusText: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 2,
+    color: '#0F172A',
+  },
+  distanceText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '600',
   },
   permissionContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 32,
+    backgroundColor: '#F8FAFC',
   },
   permissionIcon: {
     width: 96,
@@ -733,62 +749,51 @@ const styles = StyleSheet.create({
   },
   cameraOverlay: {
     position: 'absolute',
-    top: 16,
-    right: 16,
-    zIndex: 2,
+    top: 60,
+    right: 24,
+    zIndex: 10,
   },
   flipButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    backdropFilter: 'blur(10px)',
   },
   flipButtonText: {
-    fontSize: 20,
+    fontSize: 24,
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 10,
-  },
-  loadingText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 16,
-    textAlign: 'center',
-    letterSpacing: 0.5,
-  },
-  loadingSubText: {
-    color: '#94A3B8',
-    fontSize: 14,
-    marginTop: 8,
-    textAlign: 'center',
+    zIndex: 20,
   },
   faceFrameGuide: {
     position: 'absolute',
-    top: '15%',
+    top: '20%',
     left: '15%',
     right: '15%',
-    bottom: '25%',
+    bottom: '30%',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 2,
   },
   faceFrame: {
     width: '100%',
-    height: '75%',
+    height: '100%',
     position: 'relative',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
   },
   frameCorner: {
     position: 'absolute',
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderColor: '#4CAF50',
     borderWidth: 4,
     borderTopWidth: 4,
@@ -797,7 +802,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     top: 0,
     left: 0,
-    borderTopLeftRadius: 16,
+    borderTopLeftRadius: 20,
+    shadowColor: '#4CAF50',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 10,
+    elevation: 4,
   },
   frameCornerTopRight: {
     top: 0,
@@ -807,7 +817,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 4,
     borderLeftWidth: 0,
     borderBottomWidth: 0,
-    borderTopRightRadius: 16,
+    borderTopRightRadius: 20,
   },
   frameCornerBottomLeft: {
     bottom: 0,
@@ -817,7 +827,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderTopWidth: 0,
     borderRightWidth: 0,
-    borderBottomLeftRadius: 16,
+    borderBottomLeftRadius: 20,
   },
   frameCornerBottomRight: {
     bottom: 0,
@@ -828,57 +838,61 @@ const styles = StyleSheet.create({
     borderRightWidth: 4,
     borderTopWidth: 0,
     borderLeftWidth: 0,
-    borderBottomRightRadius: 16,
+    borderBottomRightRadius: 20,
   },
   footer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: 24,
-    paddingBottom: 32,
-    backgroundColor: '#F8FAFC',
+    paddingBottom: 40,
+    paddingTop: 40,
+    zIndex: 10,
+    // Gradient overlay could be used here natively via expo-linear-gradient, 
+    // but we use solid translucent for simplicity and safety
+    backgroundColor: 'rgba(15, 23, 42, 0.7)',
   },
   buttonRow: {
     flexDirection: 'row',
     gap: 16,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   refreshButton: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     paddingVertical: 18,
-    borderRadius: 16,
+    borderRadius: 20,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   refreshButtonText: {
-    color: '#475569',
-    fontSize: 16,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
   },
   captureButton: {
     flex: 2,
     backgroundColor: '#4CAF50',
     paddingVertical: 18,
-    borderRadius: 16,
+    borderRadius: 20,
     alignItems: 'center',
     shadowColor: '#4CAF50',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 8,
   },
   captureButtonDisabled: {
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#475569',
     shadowOpacity: 0,
     elevation: 0,
   },
   captureButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   instructionContainer: {
@@ -886,8 +900,11 @@ const styles = StyleSheet.create({
   },
   instructionText: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#CBD5E1',
     textAlign: 'center',
-    fontWeight: '500',
+    fontWeight: '600',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
 });
