@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { WebView } from 'react-native-webview';
+import * as Location from 'expo-location';
 
 const { width, height } = Dimensions.get('window');
 
@@ -101,6 +102,74 @@ export default function AddEmployee({ navigation }) {
   };
 
   // Handle location picker
+  const webViewRef = React.useRef(null);
+
+  const fetchLiveLocation = async () => {
+    try {
+      // Check if location services are enabled
+      const isEnabled = await Location.hasServicesEnabledAsync();
+      if (!isEnabled) {
+        Alert.alert(
+          'Location Services Disabled',
+          'Please enable location services (GPS) in your device settings to use this feature.'
+        );
+        return;
+      }
+
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Permission to access location was denied');
+        return;
+      }
+
+      // Try with a slightly lower accuracy first as it's often more reliable and faster
+      // and also check last known position
+      let location = await Location.getLastKnownPositionAsync({});
+      
+      if (!location) {
+        // If no last known position, get current position with balanced accuracy
+        location = await Location.getCurrentPositionAsync({ 
+          accuracy: Location.Accuracy.Balanced,
+        });
+      }
+
+      if (webViewRef.current && location) {
+        webViewRef.current.postMessage(JSON.stringify({
+          type: 'currentLocationUpdate',
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude
+        }));
+      } else {
+        throw new Error('Could not determine location');
+      }
+    } catch (error) {
+      console.error('Error getting location:', error);
+      
+      // If Balanced failed, try one last time with even lower accuracy or just show error
+      try {
+        const fallbackLocation = await Location.getCurrentPositionAsync({ 
+          accuracy: Location.Accuracy.Lowest,
+        });
+        
+        if (webViewRef.current && fallbackLocation) {
+          webViewRef.current.postMessage(JSON.stringify({
+            type: 'currentLocationUpdate',
+            latitude: fallbackLocation.coords.latitude,
+            longitude: fallbackLocation.coords.longitude
+          }));
+          return;
+        }
+      } catch (e) {
+        // Fallback also failed
+      }
+
+      Alert.alert(
+        'Location Error',
+        'Unable to get your current location. Please ensure you are in an area with good GPS reception and that your location services are active.'
+      );
+    }
+  };
+
   const handleLocationMessage = (event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
@@ -115,6 +184,8 @@ export default function AddEmployee({ navigation }) {
           ...prev,
           assignedSiteLocation: locationString
         }));
+      } else if (data.type === 'requestCurrentLocation') {
+        fetchLiveLocation();
       }
     } catch (error) {
       console.log("Error parsing location message:", error);
@@ -202,61 +273,137 @@ export default function AddEmployee({ navigation }) {
     <!DOCTYPE html>
     <html>
     <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
         <title>Select Work Site</title>
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
         <style>
-            body { margin: 0; padding: 0; }
+            body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
             #map { height: 100vh; width: 100vw; }
             .info-box {
-                position: absolute; top: 10px; left: 10px; right: 10px;
-                background: white; padding: 15px; border-radius: 8px;
+                position: absolute; top: 70px; left: 10px; right: 10px;
+                background: white; padding: 10px; border-radius: 8px;
                 box-shadow: 0 2px 10px rgba(0,0,0,0.2); z-index: 1000;
-                font-family: Arial, sans-serif; font-size: 14px;
-                text-align: center;
+                font-size: 12px; text-align: center;
+                pointer-events: none;
+            }
+            .search-container {
+                position: absolute; top: 10px; left: 10px; right: 10px;
+                display: flex; gap: 8px; z-index: 1001;
+            }
+            .search-input {
+                flex: 1; padding: 12px 16px; border-radius: 12px;
+                border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                font-size: 14px; outline: none;
+            }
+            .search-button {
+                background: #2196F3; color: white; border: none;
+                padding: 0 16px; border-radius: 12px; font-weight: bold;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            }
+            .location-button {
+                position: absolute; bottom: 20px; right: 20px;
+                width: 50px; height: 50px; background: white;
+                border-radius: 25px; display: flex; align-items: center;
+                justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                z-index: 1000; border: none;
             }
         </style>
     </head>
     <body>
+        <div class="search-container">
+            <input type="text" id="searchInput" class="search-input" placeholder="Search for a location...">
+            <button class="search-button" onclick="searchLocation()">Search</button>
+        </div>
         <div class="info-box">
             <strong>📍 Tap on the map to set the work site location</strong>
-            <br><small>This will be the assigned site location for the employee</small>
         </div>
         <div id="map"></div>
+        <button class="location-button" onclick="getCurrentLocation()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="#2196F3"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+        </button>
         
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
-            const map = L.map('map').setView([${defaultLat}, ${defaultLng}], 13);
+            const map = L.map('map', { zoomControl: false }).setView([${defaultLat}, ${defaultLng}], 13);
+            L.control.zoom({ position: 'bottomleft' }).addTo(map);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
-                attribution: '© OpenStreetMap contributors'
+                attribution: '© OpenStreetMap'
             }).addTo(map);
             
             let workSiteMarker = null;
+            let currentLocationMarker = null;
             
-            map.on('click', function(e) {
-                const lat = e.latlng.lat;
-                const lng = e.latlng.lng;
-                
-                if (workSiteMarker) {
-                    map.removeLayer(workSiteMarker);
-                }
+            function updateMarker(lat, lng, isSelection = true) {
+                if (workSiteMarker) map.removeLayer(workSiteMarker);
                 
                 workSiteMarker = L.marker([lat, lng], {
                     icon: L.icon({
-                        iconUrl: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#2196F3" width="30" height="30"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>'),
+                        iconUrl: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#F44336" width="30" height="30"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>'),
                         iconSize: [30, 30],
                         iconAnchor: [15, 30]
                     })
                 }).addTo(map);
                 
-                workSiteMarker.bindPopup('🏢 Work Site Location<br>Lat: ' + lat.toFixed(6) + '<br>Lng: ' + lng.toFixed(6)).openPopup();
-                
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                    type: 'locationSelected',
-                    latitude: lat,
-                    longitude: lng
-                }));
+                if (isSelection) {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                        type: 'locationSelected',
+                        latitude: lat,
+                        longitude: lng
+                    }));
+                }
+            }
+
+            map.on('click', function(e) {
+                updateMarker(e.latlng.lat, e.latlng.lng);
+            });
+
+            async function searchLocation() {
+                const query = document.getElementById('searchInput').value;
+                if (!query) return;
+
+                try {
+                    const response = await fetch(\`https://nominatim.openstreetmap.org/search?format=json&q=\${encodeURIComponent(query)}\`);
+                    const data = await response.json();
+                    
+                    if (data && data.length > 0) {
+                        const { lat, lon } = data[0];
+                        const latitude = parseFloat(lat);
+                        const longitude = parseFloat(lon);
+                        
+                        map.setView([latitude, longitude], 15);
+                        updateMarker(latitude, longitude);
+                    } else {
+                        alert('Location not found');
+                    }
+                } catch (error) {
+                    console.error('Search error:', error);
+                }
+            }
+
+            function getCurrentLocation() {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'requestCurrentLocation' }));
+            }
+
+            window.addEventListener('message', (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'currentLocationUpdate') {
+                    const { latitude, longitude } = data;
+                    map.setView([latitude, longitude], 15);
+                    
+                    if (currentLocationMarker) map.removeLayer(currentLocationMarker);
+                    
+                    currentLocationMarker = L.marker([latitude, longitude], {
+                        icon: L.icon({
+                            iconUrl: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#2196F3" width="20" height="20"><circle cx="12" cy="12" r="8" fill="#2196F3" fill-opacity="0.3"/><circle cx="12" cy="12" r="4" fill="#2196F3"/></svg>'),
+                            iconSize: [20, 20],
+                            iconAnchor: [10, 10]
+                        })
+                    }).addTo(map);
+
+                    // Also select it by default
+                    updateMarker(latitude, longitude);
+                }
             });
         </script>
     </body>
@@ -470,6 +617,7 @@ export default function AddEmployee({ navigation }) {
           </View>
 
           <WebView
+            ref={webViewRef}
             style={styles.mapWebView}
             source={{ html: createMapHTML() }}
             onMessage={handleLocationMessage}
